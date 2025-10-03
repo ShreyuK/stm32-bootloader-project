@@ -1,0 +1,24 @@
+.metadata/
+
+# STM32CubeIDE build artifacts
+Debug/
+Release/
+
+# Object, binary, executable, and hex files
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+
+# IDE specific files
+.project
+.cproject
+.launch
+.settings/
+
+# Backup or temporary files
+*.swp
+*~
+
