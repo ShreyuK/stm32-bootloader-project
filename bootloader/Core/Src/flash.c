@@ -1,8 +1,7 @@
 #include "flash.h"
 
 // Erase one page (16KB) of flash memory
-HAL_StatusTypeDef FLASH_ErasePage(uint32_t pageAddress)
-{
+HAL_StatusTypeDef FLASH_ErasePage(uint32_t pageAddress) {
     HAL_StatusTypeDef status;
     FLASH_EraseInitTypeDef eraseInit;
     uint32_t pageError;
@@ -29,24 +28,37 @@ HAL_StatusTypeDef FLASH_ErasePage(uint32_t pageAddress)
 }
 
 // Write data to flash memory
-HAL_StatusTypeDef FLASH_Write(uint32_t address, uint8_t *data, uint32_t size)
-{
+HAL_StatusTypeDef FLASH_Write(uint32_t address, uint8_t* data, uint32_t size) {
     HAL_StatusTypeDef status = HAL_OK;
+    uint32_t words_to_write = size / 4;
+    uint32_t* word_data = (uint32_t*)data;
 
-    // Convert byte pointer to word pointer (flash writes 4 bytes at a time)
-    uint32_t *wordData = (uint32_t*)data;
-    uint32_t wordCount = (size + 3) / 4;  // Round up to nearest 4 bytes
-
-    // Unlock flash
     HAL_FLASH_Unlock();
 
-    // Write each 4-byte word
-    for (uint32_t i = 0; i < wordCount; i++)
-    {
+    // Write complete words
+    for (uint32_t i = 0; i < words_to_write && status == HAL_OK; i++) {
+        status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, address + (i * 4),
+                                   word_data[i]);
+    }
+
+    // Write remaining bytes (if any)
+    uint32_t bytes_written = words_to_write * 4;
+    if (status == HAL_OK && bytes_written < size) {
+        uint32_t remaining_bytes = size - bytes_written;
+        uint32_t last_word = 0;
+
+        // Read existing word from flash
+        last_word = *(volatile uint32_t*)(address + bytes_written);
+
+        // Modify only the required bytes
+        uint8_t* last_word_bytes = (uint8_t*)&last_word;
+        for (uint32_t i = 0; i < remaining_bytes; i++) {
+            last_word_bytes[i] = data[bytes_written + i];
+        }
+
+        // Write the modified word back
         status = HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD,
-                                 address + (i * 4),
-                                 wordData[i]);
-        if (status != HAL_OK) break;
+                                   address + bytes_written, last_word);
     }
 
     // Lock flash
